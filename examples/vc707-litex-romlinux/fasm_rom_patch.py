@@ -39,6 +39,8 @@ add, edits, verified = [], 0, 0
 for t in tiles:
     for d in range(32):
         cell = 'rom_inst_t%d_d%d' % (d, t)
+        if cell not in pl and t == 0:
+            cell = 'rom_inst_t%d' % d   # a ROM of one 32K x1 tile per bit
         if cell not in pl:
             sys.exit('%s not placed (constant bit?): cannot patch' % cell)
         tile = pl[cell]['tile']
