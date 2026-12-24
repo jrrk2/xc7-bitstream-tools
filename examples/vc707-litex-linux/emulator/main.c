@@ -327,12 +327,12 @@ static void vexriscv_machine_mode_init(void) {
 	csr_write(medeleg, MEDELEG_INSTRUCTION_PAGE_FAULT | MEDELEG_LOAD_PAGE_FAULT | MEDELEG_STORE_PAGE_FAULT | MEDELEG_USER_ENVIRONNEMENT_CALL);
 	csr_write(mideleg, MIDELEG_SUPERVISOR_TIMER | MIDELEG_SUPERVISOR_EXTERNAL | MIDELEG_SUPERVISOR_SOFTWARE);
 	/* Avoid simulation missmatch */
-	csr_write(sbadaddr, 0);
+	csr_write(stval, 0);
 }
 
 static void vexriscv_machine_mode_trap_to_supervisor_trap(uint32_t sepc, uint32_t mstatus){
 	csr_write(mtvec,    vexriscv_machine_mode_trap_entry);
-	csr_write(sbadaddr, csr_read(mbadaddr));
+	csr_write(stval, csr_read(mtval));
 	csr_write(scause,   csr_read(mcause));
 	csr_write(sepc,     sepc);
 	csr_write(mepc,	    csr_read(stvec));
@@ -412,7 +412,7 @@ __attribute__((used)) void vexriscv_machine_mode_trap(void) {
 			    uint32_t mepc = csr_read(mepc);
 			    uint32_t mstatus = csr_read(mstatus);
 			    uint32_t instruction = vexriscv_read_instruction(mepc);
-			    uint32_t address = csr_read(mbadaddr);
+			    uint32_t address = csr_read(mtval);
 			    uint32_t func3 =(instruction >> 12) & 0x7;
 			    uint32_t rd = (instruction >> 7) & 0x1F;
 			    int32_t readValue;
@@ -437,7 +437,7 @@ __attribute__((used)) void vexriscv_machine_mode_trap(void) {
 			    uint32_t mepc = csr_read(mepc);
 			    uint32_t mstatus = csr_read(mstatus);
 			    uint32_t instruction = vexriscv_read_instruction(mepc);
-			    uint32_t address = csr_read(mbadaddr);
+			    uint32_t address = csr_read(mtval);
 			    uint32_t func3 =(instruction >> 12) & 0x7;
 			    int32_t writeValue = vexriscv_read_register((instruction >> 20) & 0x1F);
 			    int32_t fail = 1;
@@ -459,7 +459,7 @@ __attribute__((used)) void vexriscv_machine_mode_trap(void) {
 			case CAUSE_ILLEGAL_INSTRUCTION:{
 				uint32_t mepc = csr_read(mepc);
 				uint32_t mstatus = csr_read(mstatus);
-				uint32_t instr = csr_read(mbadaddr);
+				uint32_t instr = csr_read(mtval);
 
 				uint32_t opcode = instr & 0x7f;
 				uint32_t funct3 = (instr >> 12) & 0x7;
