@@ -1,0 +1,171 @@
+name: Vivado import
+
+# nextpnr's import of a Vivado placement and routing (vivado-import-ci/), from captured files only: no Vivado and
+# no RapidWright run here.  The hdmitest capture is in the repository and runs on GitHub's runners; the large
+# designs' captures (1-3 GB each) are not, and run on a self-hosted runner labelled vivado-captures whose
+# environment sets CAPTURES, when started by hand with "corpus" ticked.
+#
+# nextpnr and prjxray-db are checked out at refs of their own rather than from this repository's pins: the import is
+# not in the pinned nextpnr yet (openXC7/nextpnr#352), nor its database additions in prjxray-db (openXC7/prjxray-db#65).
+# Move the defaults to main and master once those are merged.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'vivado-import-ci/**'
+      - 'System-Verilog-suite'
+      - 'scripts/fasm2frames_fast.py'
+      - 'scripts/fasm_fast.py'
+      - '.github/workflows/vivado-import.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'vivado-import-ci/**'
+      - 'System-Verilog-suite'
+      - 'scripts/fasm2frames_fast.py'
+      - 'scripts/fasm_fast.py'
+      - '.github/workflows/vivado-import.yml'
+  workflow_dispatch:
+    inputs:
+      nextpnr_ref:
+        description: openXC7/nextpnr ref
+        default: vivado-import
+      prjxray_db_ref:
+        description: openXC7/prjxray-db ref
+        default: virtex7-vivado-diff-fuzz
+      corpus:
+        description: also run the large designs on the self-hosted vivado-captures runner
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  NEXTPNR_REF: ${{ inputs.nextpnr_ref || 'vivado-import' }}
+  PRJXRAY_DB_REF: ${{ inputs.prjxray_db_ref || 'virtex7-vivado-diff-fuzz' }}
+
+jobs:
+  hdmitest:
+    name: hdmitest (in-repo capture)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      # Only the two submodules this flow uses: prjxray (fasm2frames, xc7frames2bit, bitread) and
+      # System-Verilog-suite (edif2json).  The others are large and unused here.
+      - name: Submodules
+        run: |
+          git submodule update --init --recursive prjxray
+          git submodule update --init System-Verilog-suite
+
+      - name: Fetch nextpnr and prjxray-db
+        run: |
+          git clone --depth 1 --branch "$NEXTPNR_REF" --recurse-submodules --shallow-submodules \
+            https://github.com/openXC7/nextpnr .deps/nextpnr
+          git clone --depth 1 --branch "$PRJXRAY_DB_REF" https://github.com/openXC7/prjxray-db .deps/prjxray-db
+          echo "nextpnr $(git -C .deps/nextpnr rev-parse HEAD), prjxray-db $(git -C .deps/prjxray-db rev-parse HEAD)"
+
+      - name: Cache keys
+        id: keys
+        run: |
+          echo "nextpnr=$(git -C .deps/nextpnr rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "db=$(git -C .deps/prjxray-db rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore xc7vx485t chipdb
+        uses: actions/cache@v4
+        with:
+          path: build-vimport/himbaechel/uarch/xilinx/chipdb-xc7vx485t.bba
+          key: vimport-chipdb-xc7vx485t-${{ steps.keys.outputs.nextpnr }}-${{ steps.keys.outputs.db }}
+
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libboost-all-dev libeigen3-dev python3-dev python3-venv \
+            opam xz-utils
+
+      - name: Build nextpnr
+        run: |
+          cmake -S .deps/nextpnr -B build-vimport -DARCH=himbaechel -DHIMBAECHEL_UARCH=xilinx \
+            -DBUILD_GUI=OFF -DBUILD_PYTHON=OFF -DHIMBAECHEL_XILINX_DEVICES=xc7vx485t \
+            -DHIMBAECHEL_PRJXRAY_DB=$PWD/.deps/prjxray-db -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-vimport --target nextpnr-himbaechel --parallel "$(nproc)"
+
+      - name: Build prjxray tools and Python environment
+        run: |
+          make tools
+          python3 -m venv .venv
+          cd prjxray && ../.venv/bin/python -m pip install -q -r requirements.txt -e third_party/fasm
+
+      - name: Build edif2json
+        run: |
+          opam init -y --bare --disable-sandboxing
+          opam switch create -y ci ocaml-base-compiler.5.2.1
+          eval "$(opam env --switch=ci)"
+          opam install -y dune menhir yojson zarith num
+          cd System-Verilog-suite && dune build --profile release ./edif2json/edif2json.exe
+
+      - name: Run
+        env:
+          NEXTPNR_SRC: ${{ github.workspace }}/.deps/nextpnr
+          NEXTPNR: ${{ github.workspace }}/build-vimport/nextpnr-himbaechel
+          PRJXRAY_DB: ${{ github.workspace }}/.deps/prjxray-db
+          WORK: ${{ github.workspace }}/build/vivado-import-ci
+        run: vivado-import-ci/run_all.sh hdmitest
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vivado-import-hdmitest
+          path: |
+            build/vivado-import-ci/*/result.json
+            build/vivado-import-ci/*/*.log
+            build/vivado-import-ci/*/why.txt
+            build/vivado-import-ci/*/vr_why.txt
+
+  corpus:
+    name: large designs (self-hosted)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.corpus }}
+    runs-on: [self-hosted, vivado-captures]
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@v4
+      - name: Submodules
+        run: |
+          git submodule update --init --recursive prjxray
+          git submodule update --init System-Verilog-suite
+      - name: Fetch nextpnr and prjxray-db
+        run: |
+          rm -rf .deps/nextpnr .deps/prjxray-db
+          git clone --depth 1 --branch "$NEXTPNR_REF" --recurse-submodules --shallow-submodules \
+            https://github.com/openXC7/nextpnr .deps/nextpnr
+          git clone --depth 1 --branch "$PRJXRAY_DB_REF" https://github.com/openXC7/prjxray-db .deps/prjxray-db
+      - name: Build
+        run: |
+          cmake -S .deps/nextpnr -B build-vimport -DARCH=himbaechel -DHIMBAECHEL_UARCH=xilinx \
+            -DBUILD_GUI=OFF -DBUILD_PYTHON=OFF -DHIMBAECHEL_XILINX_DEVICES=xc7vx485t \
+            -DHIMBAECHEL_PRJXRAY_DB=$PWD/.deps/prjxray-db -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-vimport --target nextpnr-himbaechel --parallel 8
+          make tools
+          [ -x .venv/bin/python ] || python3 -m venv .venv
+          (cd prjxray && ../.venv/bin/python -m pip install -q -r requirements.txt -e third_party/fasm)
+          eval "$(opam env)"; (cd System-Verilog-suite && dune build --profile release ./edif2json/edif2json.exe)
+      - name: Run
+        env:
+          NEXTPNR_SRC: ${{ github.workspace }}/.deps/nextpnr
+          NEXTPNR: ${{ github.workspace }}/build-vimport/nextpnr-himbaechel
+          PRJXRAY_DB: ${{ github.workspace }}/.deps/prjxray-db
+          WORK: ${{ github.workspace }}/build/vivado-import-ci
+          THREADS: 8
+        run: vivado-import-ci/run_all.sh
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vivado-import-corpus
+          path: |
+            build/vivado-import-ci/*/result.json
+            build/vivado-import-ci/*/*.log

@@ -1,4 +1,4 @@
-.PHONY: vc707-litex-ddr-ethmin-smpsd-1gb vc707-litex-rocket vc707-litex-rocket-flash vc707-litex-linux-payload-check linux-payload-check vc707-serv-sdc vc707-serv-sdc-flash vc707-serv-sd-vivado vc707-serv-sd vc707-serv-sd-flash vc707-litex-ddr-ethmin-smpsd help setup litex-deps prjxray-db tftp-serve tools yosys nextpnr check-fasm vc707-ethmin vc707-ethmin-flash vc707-litex-ddr-gen vc707-litex-ddr-vivado vc707-litex-ddr-flash vc707-johnson vc707-telegraph vc707-telegraph-vivado vc707-telegraph-flash vc707-telegraph-flash-vivado vc707-litex-eth-vivado vc707-litex-eth-flash-vivado vc707-litex-ddr-eth-vivado vc707-litex-ddr-eth-flash-vivado vc707-litex-ddr-ethmin vc707-litex-ddr-ethmin-flash vc707-litex-ddr-ethmin-vivado vc707-litex-ddr-ethmin-vivado-pnr vc707-litex-ddr-ethmin-flash-vivado vc707-litex-linux vc707-litex-linux-emulator vc707-litex-linux-payload vc707-litex-linux-flash arty-blinky vc707-litex vc707-litex-gen vc707-litex-verify verify-examples sonata vc707 validate-bitstream fasm2netlist lvs z3-prove sat-match verify-extraction clean
+.PHONY: vc707-litex-ddr-ethmin-smpsd-1gb vc707-litex-rocket vc707-litex-rocket-flash vc707-litex-linux-payload-check linux-payload-check vc707-serv-sdc vc707-serv-sdc-flash vc707-serv-sd-vivado vc707-serv-sd vc707-serv-sd-flash vc707-litex-ddr-ethmin-smpsd help setup litex-deps prjxray-db tftp-serve tools yosys nextpnr check-fasm vc707-ethmin vc707-ethmin-flash vc707-litex-ddr-gen vc707-litex-ddr-vivado vc707-litex-ddr-flash vc707-johnson vc707-telegraph vc707-telegraph-vivado vc707-telegraph-flash vc707-telegraph-flash-vivado vc707-litex-eth-vivado vc707-litex-eth-flash-vivado vc707-litex-ddr-eth-vivado vc707-litex-ddr-eth-flash-vivado vc707-litex-ddr-ethmin vc707-litex-ddr-ethmin-flash vc707-litex-ddr-ethmin-vivado vc707-litex-ddr-ethmin-vivado-pnr vc707-litex-ddr-ethmin-flash-vivado vc707-litex-linux vc707-litex-linux-emulator vc707-litex-linux-payload vc707-litex-linux-flash arty-blinky vc707-litex vc707-litex-gen vc707-litex-verify verify-examples vivado-import-ci sonata vc707 validate-bitstream fasm2netlist lvs z3-prove sat-match verify-extraction clean
 .DEFAULT_GOAL := help
 
 # Values that are properties of a machine rather than of the project --
@@ -457,6 +457,7 @@ help:
 	  '  make verify-examples                    Prove every eligible nextpnr example, and say what is not' \
 	  '  make verify-examples DESIGNS="a b"      ... or just the named ones, as the CI matrix does' \
 	  '  make check-fasm FASM=...                Fail if a FASM needs bits prjxray does not have' \
+	  '  make vivado-import-ci [CAPTURES=...]    Import captured Vivado P&R into nextpnr, and check it (vivado-import-ci/)' \
 	  '' \
 	  'Examples verify themselves by default; pass VERIFY=0 to skip that step.'
 
@@ -933,6 +934,15 @@ endif
 # The whole sweep: every example nextpnr ships that the tile model covers,
 # built from source and proved against its own bitstream.  The ones it does
 # not cover are printed with the reason rather than left out.
+# nextpnr's import of Vivado's placement and routing, from captures (vivado-import-ci/README.md).  The import is not
+# in the pinned nextpnr yet: name a tree that has it with VIMPORT_NEXTPNR_SRC and its build with VIMPORT_NEXTPNR.
+VIMPORT_NEXTPNR_SRC ?= $(NEXTPNR_DIR)
+VIMPORT_NEXTPNR ?= $(NEXTPNR_BIN)
+vivado-import-ci:
+	@test -n "$(PRJXRAY_DB)" || { echo "set PRJXRAY_DB"; exit 2; }
+	NEXTPNR_SRC=$(VIMPORT_NEXTPNR_SRC) NEXTPNR=$(VIMPORT_NEXTPNR) PRJXRAY_DB=$(PRJXRAY_DB) \
+		vivado-import-ci/run_all.sh $(DESIGNS)
+
 verify-examples: fasm2netlist nextpnr
 	@scripts/pinned_yosys.sh >/dev/null
 	@scripts/prjxray_db.sh "$(PRJXRAY_DB)" "$(PRJXRAY_DB_REV)"

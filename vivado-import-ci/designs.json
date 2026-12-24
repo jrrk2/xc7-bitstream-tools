@@ -1,0 +1,73 @@
+{
+  "_comment": "Each design: where its capture is ('captures/<name>' in this repository, or '$CAPTURES/<name>' for one too large to commit), and the most each figure in run.sh's result.json may be. The limits are what the import gave on 2026-12-24 with openXC7/nextpnr#352 and openXC7/prjxray-db#65: refused and sinks_left exactly, the bit counts about 1% above (for hdmitest, exactly, from prjxray's fasm2frames; for the others, from synthgui's assembler, which sets a few bits fewer). A run that does better passes; one that does worse fails and names the figure.",
+  "hdmitest": {
+    "capture": "captures/hdmitest",
+    "about": "1080p HDMI test card (ADV7511), MMCM, BRAM, I2C; Vivado 2020.2. Board-tested: picture on the VC707.",
+    "max": {
+      "refused": 0,
+      "sinks_left": 0,
+      "bits_only_vivado": 664,
+      "bits_only_nextpnr": 300
+    }
+  },
+  "lumiere90": {
+    "capture": "$CAPTURES/lumiere90",
+    "about": "legend64 RISC-V SoC with the Lumiere GPU, DDR3 through its own controller (no MIG), HDMI, Ethernet; 90 MHz, Vivado 2021.1. Board-tested: Linux, X and the GL demos.",
+    "max": {
+      "refused": 0,
+      "sinks_left": 0,
+      "bits_only_vivado": 12100,
+      "bits_only_nextpnr": 4700
+    }
+  },
+  "z86_lite": {
+    "capture": "$CAPTURES/z86_lite",
+    "about": "z86 PC, lite build; Vivado 2021.1.",
+    "max": {
+      "refused": 0,
+      "sinks_left": 3,
+      "bits_only_vivado": 5840,
+      "bits_only_nextpnr": 1580
+    }
+  },
+  "z86_fix3": {
+    "capture": "$CAPTURES/z86_fix3",
+    "about": "z86 PC, fix3 build; Vivado 2021.1. Of its bits only Vivado sets, about nine in ten are constant ties Vivado routes into interconnect inputs nothing reads (GFAN/BYP_BOUNCE), which nextpnr leaves unrouted.",
+    "max": {
+      "refused": 0,
+      "sinks_left": 9,
+      "bits_only_vivado": 58810,
+      "bits_only_nextpnr": 2460
+    }
+  },
+  "sigil": {
+    "capture": "$CAPTURES/sigil",
+    "about": "sigil; Vivado 2021.1.",
+    "max": {
+      "refused": 0,
+      "sinks_left": 1,
+      "bits_only_vivado": 2210,
+      "bits_only_nextpnr": 540
+    }
+  },
+  "sarg_d30": {
+    "capture": "$CAPTURES/sarg_d30",
+    "about": "Sargantana, d30 build; Vivado 2020.1.",
+    "max": {
+      "refused": 0,
+      "sinks_left": 2,
+      "bits_only_vivado": 6710,
+      "bits_only_nextpnr": 1130
+    }
+  },
+  "sarg_l30f": {
+    "capture": "$CAPTURES/sarg_l30f",
+    "about": "Sargantana, lsoc l30f build; Vivado 2020.1.",
+    "max": {
+      "refused": 0,
+      "sinks_left": 0,
+      "bits_only_vivado": 4550,
+      "bits_only_nextpnr": 520
+    }
+  }
+}
