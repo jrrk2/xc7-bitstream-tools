@@ -67,9 +67,7 @@ DESIGNS=(
   # Formerly BLOCKED, now run through full LVS to see where they really stand.
   # vc707-ethmin: reached the router but reported 18 hold violations; hold-fix
   # (on by default above) clears them, so it now completes and can be LVSed.
-  # vc707-smpsd and vc707-litex-eth still fail earlier -- smpsd misses eth_tx_clk
-  # (setup, placement), litex-eth cannot route the transceiver clock -- so they
-  # surface as P&R FAILs here rather than being quietly set aside.
+  # (vc707-smpsd, which misses eth_tx_clk, is in BLOCKED below.)
   "vc707-ethmin|examples/vc707-ethmin|@sources.f|vc707_ethmin|vc707_ethmin.xdc|xc7vx485tffg1761-2|xc7vx485t|virtex7|"
   # The same SoC with a processor whose instruction set is OCaml 4.14
   # bytecode in place of the picorv32: block RAM with contents, carry chains,
@@ -77,7 +75,6 @@ DESIGNS=(
   # timing a placer against.  Its $readmemh paths are relative, hence the
   # directory.
   "vc707-ocaml|examples/vc707-ocaml|@sources.f|vc707_ethmin_vm|vc707_ethmin_vm.xdc|xc7vx485tffg1761-2|xc7vx485t|virtex7|"
-  "vc707-smpsd|examples/vc707-litex-ddr-ethmin/build-smpsd-openXC7/gateware|@sources.f|xilinx_vc707|xilinx_vc707.xdc|xc7vx485tffg1761-2|xc7vx485t|virtex7|"
   "vc707-litex-eth|examples/vc707-litex-eth/gateware|@sources.f|xilinx_vc707|xilinx_vc707.xdc|xc7vx485tffg1761-2|xc7vx485t|virtex7|"
 )
 
@@ -105,10 +102,13 @@ NOT_YET=()
 #            equiv  it builds and extracts, but the equivalence check differs
 # All formerly-blocked designs were promoted into DESIGNS above so LVS runs on
 # them and their real state is measured, not assumed: vc707-ethmin (hold-fix
-# clears its 18 hold violations) now completes and is LVSed; vc707-smpsd and
-# vc707-litex-eth still fail earlier (setup on eth_tx_clk; routing the
-# transceiver clock) and surface as P&R FAILs there.
-BLOCKED=()
+# clears its 18 hold violations) now completes and is LVSed.
+BLOCKED=(
+  # Since prjxray-db has real virtex7 cell timings (PRJXRAY_DB_REV d80b34cb; before it, the database's timings were a
+  # link to nowhere and nextpnr timed this design with no cell delays at all), eth_tx_clk reaches about 104 MHz of
+  # its 125.  SGMII fixes 125 MHz, so meeting it is a change to the design, not to its constraints.
+  "vc707-smpsd|examples/vc707-litex-ddr-ethmin/build-smpsd-openXC7/gateware|@sources.f|xilinx_vc707|xilinx_vc707.xdc|xc7vx485tffg1761-2|xc7vx485t|virtex7|pnr|'eth_tx_clk': [0-9.]+ MHz \\(FAIL at 125.00 MHz\\)|eth_tx_clk misses 125 MHz with the real virtex7 timings"
+)
 
 # --list prints the design names as JSON, so a CI matrix can be generated from
 # this table rather than repeating it in a workflow file where the two would
@@ -279,7 +279,8 @@ for row in ${BLOCKED[@]+"${BLOCKED[@]}"}; do
     if ! "$NEXTPNR_BIN" --device "$part" -o xdc="$dir/$xdc" --json "$d/gold.json" \
             -o fasm="$d/design.fasm" -o placement="$d/placement.json" --router router2 -o hold-fix \
             >>"$log" 2>&1; then
-        if [ "$stage" = pnr ] && grep -qF "$marker" "$log"; then
+        # marker is an extended regular expression, so it can name a failure whose figures change between runs
+        if [ "$stage" = pnr ] && grep -qE "$marker" "$log"; then
             printf '%-18s %10s %8s %8s   %s\n' "$name" blocked - - "$why"
             annotate warning "$name" "still blocked: $why"
             summary "| $name | blocked | - | - |"
