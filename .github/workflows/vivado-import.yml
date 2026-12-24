@@ -5,15 +5,18 @@ name: Vivado import
 # designs' captures (1-3 GB each) are not, and run on a self-hosted runner labelled vivado-captures whose
 # environment sets CAPTURES, when started by hand with "corpus" ticked.
 #
-# nextpnr and prjxray-db are checked out at refs of their own rather than from this repository's pins: the import is
-# not in the pinned nextpnr yet (openXC7/nextpnr#352), nor its database additions in prjxray-db (openXC7/prjxray-db#65).
-# Move the defaults to main and master once those are merged.
+# nextpnr is this repository's submodule, pinned at openXC7/nextpnr#352's branch, which has the import; prjxray-db is
+# checked out at the Makefile's PRJXRAY_DB_REV, which has openXC7/prjxray-db#65's additions.  A run started by hand
+# can name other refs of either.
 
 on:
   push:
     branches: [main]
     paths:
       - 'vivado-import-ci/**'
+      - 'nextpnr'
+      - 'prjxray'
+      - 'Makefile'
       - 'System-Verilog-suite'
       - 'scripts/fasm2frames_fast.py'
       - 'scripts/fasm_fast.py'
@@ -22,6 +25,9 @@ on:
     branches: [main]
     paths:
       - 'vivado-import-ci/**'
+      - 'nextpnr'
+      - 'prjxray'
+      - 'Makefile'
       - 'System-Verilog-suite'
       - 'scripts/fasm2frames_fast.py'
       - 'scripts/fasm_fast.py'
@@ -29,11 +35,11 @@ on:
   workflow_dispatch:
     inputs:
       nextpnr_ref:
-        description: openXC7/nextpnr ref
-        default: vivado-import
+        description: openXC7/nextpnr ref (empty for the pinned submodule)
+        default: ''
       prjxray_db_ref:
-        description: openXC7/prjxray-db ref
-        default: virtex7-vivado-diff-fuzz
+        description: openXC7/prjxray-db commit or branch (empty for the Makefile's PRJXRAY_DB_REV)
+        default: ''
       corpus:
         description: also run the large designs on the self-hosted vivado-captures runner
         type: boolean
@@ -43,8 +49,8 @@ permissions:
   contents: read
 
 env:
-  NEXTPNR_REF: ${{ inputs.nextpnr_ref || 'vivado-import' }}
-  PRJXRAY_DB_REF: ${{ inputs.prjxray_db_ref || 'virtex7-vivado-diff-fuzz' }}
+  NEXTPNR_REF: ${{ inputs.nextpnr_ref }}
+  PRJXRAY_DB_REF: ${{ inputs.prjxray_db_ref }}
 
 jobs:
   hdmitest:
@@ -63,9 +69,18 @@ jobs:
 
       - name: Fetch nextpnr and prjxray-db
         run: |
-          git clone --depth 1 --branch "$NEXTPNR_REF" --recurse-submodules --shallow-submodules \
-            https://github.com/openXC7/nextpnr .deps/nextpnr
-          git clone --depth 1 --branch "$PRJXRAY_DB_REF" https://github.com/openXC7/prjxray-db .deps/prjxray-db
+          rm -rf .deps/nextpnr .deps/prjxray-db; mkdir -p .deps
+          if [ -n "$NEXTPNR_REF" ]; then
+            git clone --depth 1 --branch "$NEXTPNR_REF" --recurse-submodules --shallow-submodules \
+              https://github.com/openXC7/nextpnr .deps/nextpnr
+          else
+            git submodule update --init --recursive nextpnr
+            ln -s ../nextpnr .deps/nextpnr
+          fi
+          rev=${PRJXRAY_DB_REF:-$(sed -n 's/^PRJXRAY_DB_REV ?= //p' Makefile)}
+          git init -q .deps/prjxray-db
+          git -C .deps/prjxray-db fetch -q --depth 1 https://github.com/openXC7/prjxray-db "$rev"
+          git -C .deps/prjxray-db checkout -q FETCH_HEAD
           echo "nextpnr $(git -C .deps/nextpnr rev-parse HEAD), prjxray-db $(git -C .deps/prjxray-db rev-parse HEAD)"
 
       - name: Cache keys
@@ -139,10 +154,19 @@ jobs:
           git submodule update --init System-Verilog-suite
       - name: Fetch nextpnr and prjxray-db
         run: |
-          rm -rf .deps/nextpnr .deps/prjxray-db
-          git clone --depth 1 --branch "$NEXTPNR_REF" --recurse-submodules --shallow-submodules \
-            https://github.com/openXC7/nextpnr .deps/nextpnr
-          git clone --depth 1 --branch "$PRJXRAY_DB_REF" https://github.com/openXC7/prjxray-db .deps/prjxray-db
+          rm -rf .deps/nextpnr .deps/prjxray-db; mkdir -p .deps
+          if [ -n "$NEXTPNR_REF" ]; then
+            git clone --depth 1 --branch "$NEXTPNR_REF" --recurse-submodules --shallow-submodules \
+              https://github.com/openXC7/nextpnr .deps/nextpnr
+          else
+            git submodule update --init --recursive nextpnr
+            ln -s ../nextpnr .deps/nextpnr
+          fi
+          rev=${PRJXRAY_DB_REF:-$(sed -n 's/^PRJXRAY_DB_REV ?= //p' Makefile)}
+          git init -q .deps/prjxray-db
+          git -C .deps/prjxray-db fetch -q --depth 1 https://github.com/openXC7/prjxray-db "$rev"
+          git -C .deps/prjxray-db checkout -q FETCH_HEAD
+          echo "nextpnr $(git -C .deps/nextpnr rev-parse HEAD), prjxray-db $(git -C .deps/prjxray-db rev-parse HEAD)"
       - name: Build
         run: |
           cmake -S .deps/nextpnr -B build-vimport -DARCH=himbaechel -DHIMBAECHEL_UARCH=xilinx \

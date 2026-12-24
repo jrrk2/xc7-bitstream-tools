@@ -67,9 +67,9 @@ Two designs were tested on the board:
 - **`FASM2FRAMES`:** an assembler to use in place of prjxray's Python one, given as a command run with
   `<fasm> <frames>`.
 
-The import is not yet in the nextpnr this repository pins (openXC7/nextpnr#352), and neither are the database
-additions it needs (openXC7/prjxray-db#65). Until they are merged, the workflow checks out both from those PRs'
-branches.
+The nextpnr this repository pins is openXC7/nextpnr#352's branch, which has the import. `PRJXRAY_DB_REV` in the
+Makefile is openXC7/prjxray-db master with #65's virtex7 additions, which the import needs. Move both pins once
+those PRs are merged.
 
 The bit limits come from prjxray's Python `fasm2frames`. On the HDMI test card it sets 8 bits that synthgui's C++
 assembler leaves clear; none of the 8 are in Vivado's bitstream.

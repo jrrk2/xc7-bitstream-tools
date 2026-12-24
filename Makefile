@@ -19,7 +19,9 @@ PRJXRAY_DB ?= .deps/prjxray-db
 # machines on the same commit of this repository, with different databases
 # here, place and time identically and write different bitstreams -- a
 # difference that shows up on hardware and nowhere in the build log.
-PRJXRAY_DB_REV ?= 5099b9edaf52c882295fa7a6d5bcd9abca5bf154
+# d80b34c: openXC7/prjxray-db master (8d6875c) and the virtex7 additions of openXC7/prjxray-db#65, which the
+# Vivado import needs (vivado-import-ci/).  Move it to master's merge of #65 once that is merged.
+PRJXRAY_DB_REV ?= d80b34cb0e323e8045b192c7d9cec6ba447e7f3b
 # cmake's chipdb generator runs with its working directory set to the build
 # tree, so a database path given relative to here does not resolve there --
 # it fails looking for <device>/tilegrid.json.  Make it absolute up front.
@@ -934,8 +936,8 @@ endif
 # The whole sweep: every example nextpnr ships that the tile model covers,
 # built from source and proved against its own bitstream.  The ones it does
 # not cover are printed with the reason rather than left out.
-# nextpnr's import of Vivado's placement and routing, from captures (vivado-import-ci/README.md).  The import is not
-# in the pinned nextpnr yet: name a tree that has it with VIMPORT_NEXTPNR_SRC and its build with VIMPORT_NEXTPNR.
+# nextpnr's import of Vivado's placement and routing, from captures (vivado-import-ci/README.md).  The pinned nextpnr
+# has it (openXC7/nextpnr#352's branch); VIMPORT_NEXTPNR_SRC and VIMPORT_NEXTPNR name another tree and build.
 VIMPORT_NEXTPNR_SRC ?= $(NEXTPNR_DIR)
 VIMPORT_NEXTPNR ?= $(NEXTPNR_BIN)
 vivado-import-ci:
