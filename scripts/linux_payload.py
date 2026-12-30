@@ -27,6 +27,7 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 
 KERNEL_ADDR   = 0x40000000
 ROOTFS_ADDR   = 0x40800000
@@ -56,6 +57,35 @@ def main():
     dts = re.sub(r"0x[0-9a-f]*f0[0-9a-f]{6}", f"0x{uart:08x}", dts)  # the reg entry
     dts = re.sub(r"(linux,initrd-end\s*=\s*<)0x[0-9a-f]+(>)",
                  rf"\g<1>0x{initrd_end:08x}\g<2>", dts)
+
+    # The hand-maintained DTS carries the peripherals whose addresses this
+    # project has had to patch before.  For LiteSDCard, whose one peripheral
+    # is five CSR windows plus an interrupt, use LiteX's generator against the
+    # SoC's own csr.json rather than maintaining a second copy here.
+    if "sdcard" in csr["csr_bases"]:
+        from litex.tools.litex_json2dts_linux import generate_dts_sdcard
+
+        node = generate_dts_sdcard(csr)
+        if not node:
+            sys.exit("csr.json has an sdcard base but no LiteSDCard DTS node")
+
+        # LiteX's generator assumes one 32-bit address/size cell; this
+        # hand-maintained VC707 tree uses two cells because main RAM sits at
+        # 0x40000000.  Expand each reg pair rather than hand-editing addresses:
+        # the window boundaries and sizes still come from csr.json.
+        def wide_reg(match):
+            addr, size = (int(v, 16) for v in match.groups())
+            return f"<0x{addr >> 32:x} 0x{addr & 0xffffffff:08x} " \
+                   f"0x{size >> 32:x} 0x{size & 0xffffffff:x}>"
+
+        node = re.sub(r"<0x([0-9a-f]+)\s+0x([0-9a-f]+)>", wide_reg, node)
+        node = textwrap.indent(textwrap.dedent(node).strip(), "\t\t")
+        dts = dts.replace("/* @SDCARD_NODE@ -- replaced from csr.json when the SoC has the core. */",
+                          node)
+        print(f"  mmc0          0x{csr['csr_bases']['sdcard']:08x} "
+              f"(interrupt {csr['constants']['sdcard_interrupt']})")
+    else:
+        dts = dts.replace("/* @SDCARD_NODE@ -- replaced from csr.json when the SoC has the core. */", "")
 
     os.makedirs(args.out, exist_ok=True)
     dts_out = os.path.join(args.out, "rv32.dts")

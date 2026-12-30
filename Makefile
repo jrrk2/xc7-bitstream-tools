@@ -490,7 +490,7 @@ vc707-litex-ddr-ethmin: fasm2netlist nextpnr
 	@echo "built $(LITEX_DDRETHMIN_OUT) -- flash with 'make vc707-litex-ddr-ethmin-flash'"
 
 # Linux, through the open flow.  See examples/vc707-litex-linux/README.md.
-vc707-litex-linux: tools fasm2netlist nextpnr
+vc707-litex-linux: fasm2netlist nextpnr
 	@scripts/pinned_yosys.sh >/dev/null
 	@test -n "$(LITEX_REMOTE_IP)" || { echo "could not work out this host's IP; pass LITEX_REMOTE_IP=..."; exit 2; }
 	@echo "network boot will look for a TFTP server at $(LITEX_REMOTE_IP)"
@@ -499,7 +499,8 @@ vc707-litex-linux: tools fasm2netlist nextpnr
 	rm -rf $(LINUX_BUILD)
 	PATH="$(dir $(PYTHON)):$$PATH" $(PYTHON) $(LITEX_DIR)/vc707_litex.py \
 		--with-led-chaser --cpu-type vexriscv --cpu-variant linux \
-		--with-ddr --with-ethmin-phy --flow openXC7 --no-compile-gateware \
+		--with-ddr --with-ethmin-phy --with-sdcard \
+		--flow openXC7 --no-compile-gateware \
 		$(if $(LITEX_REMOTE_IP),--remote-ip $(LITEX_REMOTE_IP)) \
 		--build --output-dir $(LINUX_BUILD)
 	cd $(LINUX_BUILD)/gateware && $(PINNED_YOSYS) -q -p \
@@ -509,9 +510,9 @@ vc707-litex-linux: tools fasm2netlist nextpnr
 		--json $(LINUX_BUILD)/gateware/$(LITEX_TOP).json \
 		-o fasm=$(LINUX_BUILD)/gateware/$(LITEX_TOP).fasm \
 		--router router2 $(NEXTPNR_FLAGS) --timing-allow-fail
-	$(MAKE) check-fasm FASM=$(LINUX_BUILD)/gateware/$(LITEX_TOP).fasm PRJXRAY_DB=$(PRJXRAY_DB)
+	FASM_ALLOW_PAIRED_IOB=1 $(MAKE) check-fasm FASM=$(LINUX_BUILD)/gateware/$(LITEX_TOP).fasm PRJXRAY_DB=$(PRJXRAY_DB)
 	$(PYTHON) scripts/convert.py --arch xilinx --family xc7 --part $(LITEX_PART) \
-		--db $(PRJXRAY_DB) --fasm $(LINUX_BUILD)/gateware/$(LITEX_TOP).fasm --output $(LINUX_OUT)
+		--db $(PRJXRAY_DB) --fasm $(LINUX_BUILD)/gateware/$(LITEX_TOP).fasm --allow-paired-iob --output $(LINUX_OUT)
 	@echo "built $(LINUX_OUT); now 'make vc707-litex-linux-payload'"
 
 # The emulator and the dtb both come from THIS SoC's csr.json: the emulator

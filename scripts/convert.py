@@ -19,6 +19,8 @@ def parse_args():
     parser.add_argument("--output", type=Path, required=True, help="Converted output image")
     parser.add_argument("--allow-missing-features", action="store_true",
                         help="Allow Project X-Ray to skip FASM features absent from the selected database")
+    parser.add_argument("--allow-paired-iob", action="store_true",
+                        help="Accept paired LIOB18 Y0/Y1 .IN conflicts by filtering the redundant Y0 .IN feature")
     return parser.parse_args()
 
 
@@ -30,7 +32,7 @@ def main():
 
     from backends.xilinx_xc7 import fasm_to_bit
 
-    bitstream = fasm_to_bit(args.part, args.db, args.fasm, args.allow_missing_features)
+    bitstream = fasm_to_bit(args.part, args.db, args.fasm, args.allow_missing_features, args.allow_paired_iob)
     if args.board is None:
         args.output.write_bytes(bitstream)
     elif args.board == "sonata":

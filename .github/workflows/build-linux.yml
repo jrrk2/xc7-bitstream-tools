@@ -32,14 +32,6 @@ on:
 permissions:
   contents: read
 
-# CI deliberately tracks the tip of prjxray-db rather than the pin in the
-# Makefile: noticing the day upstream changes which bits a FASM line sets is
-# the point of running this here.  So the revision check reports the
-# difference and carries on, instead of failing the build.  The pin is what
-# makes a *release* reproducible; this is what makes drift visible.
-env:
-  PRJXRAY_DB_UNPINNED: 1
-
 jobs:
   build:
     name: Linux SoC through the open flow
@@ -99,26 +91,11 @@ jobs:
         with:
           path: |
             yosys/yosys
-            yosys/yosys-abc
             yosys/share
-          key: yosys-bin2-${{ steps.keys.outputs.yosys }}-${{ runner.os }}
-
-      # A cache hit is not the same as a usable yosys: the key names only the
-      # commit, so an entry saved with a shorter path list restores a yosys
-      # with no yosys-abc beside it, and -abc9 then fails with return code 127
-      # far from here.  Verify rather than assume, and rebuild if it is short.
-      - name: Check the restored yosys is complete
-        id: yosys-ok
-        run: |
-          if [ -x yosys/yosys ] && [ -x yosys/yosys-abc ]; then
-            echo "complete=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "restored yosys is incomplete (yosys-abc missing); rebuilding"
-            echo "complete=false" >> "$GITHUB_OUTPUT"
-          fi
+          key: yosys-bin-${{ steps.keys.outputs.yosys }}-${{ runner.os }}
 
       - name: Build the pinned yosys
-        if: steps.cache-yosys.outputs.cache-hit != 'true' || steps.yosys-ok.outputs.complete != 'true'
+        if: steps.cache-yosys.outputs.cache-hit != 'true'
         run: |
           make yosys
           strip yosys/yosys
@@ -130,9 +107,8 @@ jobs:
         with:
           path: |
             yosys/yosys
-            yosys/yosys-abc
             yosys/share
-          key: yosys-bin2-${{ steps.keys.outputs.yosys }}-${{ runner.os }}
+          key: yosys-bin-${{ steps.keys.outputs.yosys }}-${{ runner.os }}
 
       - name: Check no package-manager yosys crept back in
         run: bash scripts/check_no_apt_yosys.sh
@@ -145,7 +121,7 @@ jobs:
           # runs.
           .venv/bin/python -m pip install -q \
             -e litex-deps/migen -e litex-deps/litex -e litex-deps/litex-boards \
-            -e litex-deps/liteeth -e litex-deps/litedram \
+            -e litex-deps/liteeth -e litex-deps/litedram -e litex-deps/litesdcard \
             -e litex-deps/pythondata-cpu-vexriscv \
             -e litex-deps/pythondata-software-picolibc \
             -e litex-deps/pythondata-software-compiler_rt

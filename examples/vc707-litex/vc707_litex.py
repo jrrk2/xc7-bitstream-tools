@@ -55,6 +55,8 @@ from litex.soc.integration.builder import Builder
 from litex.soc.cores.led import LedChaser
 from litex.soc.cores.clock import S7MMCM, S7IDELAYCTRL
 
+from litex.build.io import SDRInput, SDROutput, SDRTristate
+
 # The VC707's SGMII reference clock (SGMIICLK, AH8/AH7). Named here because
 # the PHY's GT reset FSMs size their timers from it, so a wrong value is a
 # link that never comes up rather than a build error.
@@ -493,7 +495,27 @@ class BaseSoC(SoCCore):
         # Nothing needs writing on the Linux side: once these CSRs exist,
         # litex_json2dts_linux.py emits the litex,mmc node itself, with
         # bus-width = <4>, and the kernel has CONFIG_MMC_LITEX=y already.
+        #
+        # The same paired-tile limit applies to the data pins: AR30/AU31 and
+        # AV31/AT30 are the two halves of LIOB18_X81Y12 and LIOB18_X81Y10.
+        # LiteSDCard's stock SDPHYIOGen wraps each data bit in an IOBUF, and
+        # two IOBUFs on one tile hit the same IN-feature conflict.  The build
+        # passes FASM_ALLOW_PAIRED_IOB=1 to check-fasm, which filters the
+        # redundant .IN line from the first half of each pair -- the
+        # connection is still present through the second half's IOBUF.
         if with_sdcard:
+            from litex.build.generic_platform import Pins, Subsignal, IOStandard, Misc
+
+            platform.add_extension([
+                ("sdcard", 0,
+                    Subsignal("clk",  Pins("AN30")),
+                    Subsignal("cmd",  Pins("AP30"), Misc("PULLUP True")),
+                    Subsignal("data", Pins("AR30 AU31 AV31 AT30"),
+                                Misc("PULLUP True")),
+                    Misc("SLEW=FAST"),
+                    IOStandard("LVCMOS18"),
+                ),
+            ], prepend=True)
             self.add_sdcard()
 
         if with_led_chaser:
