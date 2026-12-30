@@ -431,6 +431,20 @@ before it was quoted against a database nobody had recorded.
   ships 5.x.  `scripts/eigen_check.sh` and `eigen-kit.tar.gz` test it
   directly, running one fixed netlist through nextpnr built both ways and
   comparing against the Linux FASM.
+
+  Run on macOS on 2026-09-07, netlist `5288f3c4f0873d97`: **Eigen moves the
+  result, but not onto the Linux one**, so a second input differs as well.
+
+  | build | FASM sha256 | `main_crgddr_clkout_buf0` |
+  |---|---|---|
+  | Linux, Eigen 3.4.0 | `a204ba4f97542142` | |
+  | macOS, Homebrew Eigen | `b7ec80ea3bf8a960` | 99.28 MHz (fails 100) |
+  | macOS, Eigen 3.4.0 from source | `2d47aa30651b1958` | 101.99 MHz |
+
+  The Eigen 3.4.0 binary reports nextpnr `e8c0b845`, the Linux revision; the
+  Homebrew-Eigen binary was not kept, so its revision is unconfirmed, as is
+  whether either carried the uncommitted `.IN` fix the Linux build had.  Rule
+  that out first, then compare the chipdb `.bin`.
 - **`vc707-smpsd`'s eth_tx_clk blocker needs re-measuring, and may be gone.**
   `scripts/verify_examples.sh` lists it blocked at "97.3 MHz on eth_tx_clk
   against the 125 MHz the SGMII PHY needs".  The SMP LiteX SoC now closes that
