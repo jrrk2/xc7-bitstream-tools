@@ -121,7 +121,7 @@ jobs:
           # runs.
           .venv/bin/python -m pip install -q \
             -e litex-deps/migen -e litex-deps/litex -e litex-deps/litex-boards \
-            -e litex-deps/liteeth -e litex-deps/litedram \
+            -e litex-deps/liteeth -e litex-deps/litedram -e litex-deps/litesdcard \
             -e litex-deps/pythondata-cpu-vexriscv \
             -e litex-deps/pythondata-software-picolibc \
             -e litex-deps/pythondata-software-compiler_rt

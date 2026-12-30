@@ -139,8 +139,14 @@ only closes timing with `--placer-heap-timingweight 60`.
 - The pins already exist in the VC707 platform: `sdcard` with `clk` AN30,
   `cmd` AP30, `data` AR30/AU31/AV31/AT30, `det` AP32, `wp` AR32, all LVCMOS18.
   Four data lines, so 4-bit width needs no new pin work.
-- Generator gains `--with-sdcard` (LiteSDCard), adding CSRs and DMA.
-- Kernel side is `litex_mmc.c`, present in 6.9, plus a device tree node.
+- The generator now has `--with-sdcard`, enabled by `make vc707-litex-linux`.
+  It instantiates LiteSDCard 2025.12 (`litex-deps/litesdcard`) with CSRs and
+  both block DMA engines.
+- The payload's device tree now gets a generated `litex,mmc` node from the
+  SoC's `csr.json`, including the five CSR windows, interrupt and bus width.
+- Kernel side is `litex_mmc.c`, present in the pinned 6.9 tree from stage 4.
+  The released Linux 5.0.13 image does not carry it, so the FPGA is ready
+  before the kernel image is.
 
 **Risk.**  This is the stage that can break timing closure.  Budget placement
 work, not just integration.

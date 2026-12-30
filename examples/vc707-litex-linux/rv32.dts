@@ -53,10 +53,26 @@
 		reg = <0x00 0x40000000 0x00 0x20000000>;
 	};
 
+	/* The SoC clock and the SD socket's fixed 1.8 V rail. */
+	sys_clk: clock-100000000 {
+		compatible = "fixed-clock";
+		#clock-cells = <0x00>;
+		clock-frequency = <100000000>;
+	};
+
+	vreg_mmc: vreg-mmc {
+		compatible = "regulator-fixed";
+		regulator-name = "vreg_mmc";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+
 	soc {
 		#address-cells = <0x02>;
 		#size-cells = <0x02>;
 		compatible = "simple-bus";
+		interrupt-parent = <0x01>;
 		ranges;
 
 		/* CSR base is 0xf0000000; uart sits at +0x3800 in this build.
@@ -68,6 +84,8 @@
 			reg = <0x00 0xf0004000 0x00 0x100>;
 			status = "okay";
 		};
+
+		/* @SDCARD_NODE@ -- replaced from csr.json when the SoC has the core. */
 	};
 
 	aliases {

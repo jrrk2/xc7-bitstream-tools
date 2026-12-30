@@ -54,14 +54,19 @@ echo "=== [4/4] What the SoC has to offer it"
 import json, sys
 csr = json.load(open("examples/vc707-litex-ddr-ethmin/build-linux/csr.json"))
 regs = csr["csr_registers"]
-need = ["cpu_timer_latch", "cpu_timer_time"]
+need = ["cpu_timer_latch", "cpu_timer_time", "sdcard_phy_card_detect",
+        "sdcard_core_cmd_argument", "sdcard_block2mem_dma_base",
+        "sdcard_mem2block_dma_base", "sdcard_ev_status"]
 missing = [n for n in need if n not in regs]
+if "sdcard" not in csr["csr_bases"] or "sdcard_interrupt" not in csr["constants"]:
+    missing.append("sdcard peripheral/interrupt")
 if missing:
-    print(f"!!! the SoC is missing {missing}: Linux would boot to a silent hang")
+    print(f"!!! the SoC is missing {missing}: Linux would boot with no timer or MMC")
     sys.exit(1)
 for n in need:
     print(f"  {n:20} 0x{regs[n]['addr']:08x}")
 print(f"  {'uart':20} 0x{csr['csr_bases']['uart']:08x}")
+print(f"  {'sdcard':18} 0x{csr['csr_bases']['sdcard']:08x} (irq {csr['constants']['sdcard_interrupt']})")
 PY
 
 ls -la litex_linux_vc707.bit examples/vc707-litex-linux/emulator/emulator.bin

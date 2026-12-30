@@ -44,3 +44,6 @@
 [submodule "litex-deps/pythondata-cpu-vexriscv"]
 	path = litex-deps/pythondata-cpu-vexriscv
 	url = https://github.com/litex-hub/pythondata-cpu-vexriscv
+[submodule "litex-deps/litesdcard"]
+	path = litex-deps/litesdcard
+	url = https://github.com/enjoy-digital/litesdcard.git

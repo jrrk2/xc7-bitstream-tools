@@ -245,7 +245,7 @@ vc707-litex: fasm2netlist nextpnr
 # checked-out submodule commit is what runs.  The guards below point here
 # rather than each naming its own partial set: a fresh checkout otherwise
 # discovers the dependencies one failure at a time.
-LITEX_PKGS = migen litex litex-boards liteeth litedram \
+LITEX_PKGS = migen litex litex-boards liteeth litedram litesdcard \
              pythondata-cpu-serv pythondata-cpu-vexriscv \
              pythondata-software-picolibc pythondata-software-compiler_rt
 
@@ -499,7 +499,8 @@ vc707-litex-linux: fasm2netlist nextpnr
 	rm -rf $(LINUX_BUILD)
 	PATH="$(dir $(PYTHON)):$$PATH" $(PYTHON) $(LITEX_DIR)/vc707_litex.py \
 		--with-led-chaser --cpu-type vexriscv --cpu-variant linux \
-		--with-ddr --with-ethmin-phy --flow openXC7 --no-compile-gateware \
+		--with-ddr --with-ethmin-phy --with-sdcard \
+		--flow openXC7 --no-compile-gateware \
 		$(if $(LITEX_REMOTE_IP),--remote-ip $(LITEX_REMOTE_IP)) \
 		--build --output-dir $(LINUX_BUILD)
 	cd $(LINUX_BUILD)/gateware && $(PINNED_YOSYS) -q -p \

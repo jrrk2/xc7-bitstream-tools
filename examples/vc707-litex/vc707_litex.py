@@ -278,6 +278,7 @@ class EthminSGMIIPHY(LiteXModule):
 class BaseSoC(SoCCore):
     def __init__(self, sys_clk_freq=SYS_CLK_FREQ, with_led_chaser=True,
                  with_ethernet=False, with_ethmin_phy=False, with_ddr=False,
+                 with_sdcard=False,
                  flow="unknown",
                  local_ip=LOCAL_IP, remote_ip=REMOTE_IP,
                  mac_address=MAC_ADDRESS, tftp_port=TFTP_PORT, **kwargs):
@@ -298,7 +299,8 @@ class BaseSoC(SoCCore):
         variant = "+".join(["LiteX SoC on VC707"]
                            + (["DDR3"] if with_ddr else [])
                            + (["LiteEth"] if with_ethernet else [])
-                           + (["LiteEth/ethmin"] if with_ethmin_phy else []))
+                           + (["LiteEth/ethmin"] if with_ethmin_phy else [])
+                           + (["SDIO"] if with_sdcard else []))
         SoCCore.__init__(self, platform, sys_clk_freq,
                          ident=f"{variant} [{flow}]", **kwargs)
 
@@ -479,6 +481,33 @@ class BaseSoC(SoCCore):
                 platform.add_platform_command(
                     "set_property LOC {site} [get_cells {cell}]".format(site=site, cell=cell))
 
+        # Native four-bit SDIO on the board's SD socket.  This is the core the
+        # Linux `litex_mmc` driver binds to; add_sdcard() supplies the PHY,
+        # command/data core and both DMA engines against the SoC's main bus.
+        # It is deliberately optional: the VC707 also exposes the same socket as
+        # `spisdcard`, and enabling both would put two drivers on one set of pins.
+        if with_sdcard:
+            # Use only the pins LiteSDCard drives.  The VC707 platform resource
+            # also has det (AP32) and wp (AR32), and those two are the Y0/Y1
+            # halves of LIOB18_X81Y6.  prjxray cannot express both halves of
+            # that tile as inputs: their IN features share a bit with opposite
+            # polarity, and fasm2frames rejects the pair.  LiteSDCard treats a
+            # missing cd pin as card-present, and Linux's litex_mmc node has no
+            # cd/wp GPIO fields to describe these two pins anyway.
+            from litex.build.generic_platform import Pins, Subsignal, IOStandard, Misc
+
+            platform.add_extension([
+                ("sdcard", 0,
+                    Subsignal("clk",  Pins("AN30")),
+                    Subsignal("cmd",  Pins("AP30"), Misc("PULLUP True")),
+                    Subsignal("data", Pins("AR30 AU31 AV31 AT30"),
+                                Misc("PULLUP True")),
+                    Misc("SLEW=FAST"),
+                    IOStandard("LVCMOS18"),
+                ),
+            ], prepend=True)
+            self.add_sdcard()
+
         if with_led_chaser:
             self.leds = LedChaser(
                 pads=platform.request_all("user_led"),
@@ -511,6 +540,8 @@ def main():
     parser.add_target_argument("--with-ddr", action="store_true",
                                help="Enable the DDR3 SODIMM through the V7DDRPHY.  Selects a "
                                     "different clock generator; see _CRGDDR.")
+    parser.add_target_argument("--with-sdcard", action="store_true",
+                               help="Enable LiteSDCard on the board's four-bit SDIO socket.")
     parser.add_target_argument("--flow", default="unknown",
                                help="Name of the implementation flow this build is for; "
                                     "reported by the BIOS 'ident' command.")
@@ -526,6 +557,7 @@ def main():
         with_ethernet=args.with_ethernet,
         with_ethmin_phy=args.with_ethmin_phy,
         with_ddr=args.with_ddr,
+        with_sdcard=args.with_sdcard,
         local_ip=args.local_ip,
         remote_ip=args.remote_ip,
         mac_address=args.mac_address,
